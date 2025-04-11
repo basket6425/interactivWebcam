@@ -1,0 +1,16 @@
+# Dossiers à ignorer
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Fichiers temporaires / IDE
+*.log
+*.swp
+*.DS_Store
+*.idea/
+*.vscode/
+
+# Fichiers lourds
+video.mp4
