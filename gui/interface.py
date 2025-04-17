@@ -1,59 +1,100 @@
-import sys
-import vlc
-from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QLabel
-from PyQt5.QtGui import QPalette, QColor
+from PyQt5.QtWidgets import (
+    QWidget, QVBoxLayout, QLabel, QMenuBar, QAction, QFileDialog,
+    QMessageBox, QSizePolicy
+)
 from PyQt5.QtCore import Qt
-from video.player import VideoPlayer  # même fichier que précédemment
+from video.player import VideoPlayer
 
 class VideoWindow(QWidget):
-    def __init__(self, video_path):
+    def __init__(self, video_path=None):
         super().__init__()
-        self.setWindowTitle("Contrôle vidéo par gestes")
-        self.setGeometry(200, 200, 800, 600)
+        self.setWindowTitle("Interactive Webcam")
 
-        # Zone vidéo
         self.video_frame = QLabel(self)
         self.video_frame.setStyleSheet("background-color: black;")
-        self.video_frame.setFixedSize(800, 450)
+        self.video_frame.setMinimumSize(640, 360)
+        self.video_frame.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-        # Texte du geste
-        self.gesture_label = QLabel("Geste détecté : ", self)
+        self.gesture_label = QLabel("Movements detected :", self)
         self.gesture_label.setAlignment(Qt.AlignCenter)
-        self.gesture_label.setStyleSheet("font-size: 20px;")
+        self.gesture_label.setStyleSheet("font-size: 16px; padding: 10px;")
+        self.gesture_label.setMaximumHeight(40)
 
-        # Layout principal
-        layout = QVBoxLayout()
-        layout.addWidget(self.video_frame)
-        layout.addWidget(self.gesture_label)
-        self.setLayout(layout)
+        self.layout = QVBoxLayout()
+        self.setLayout(self.layout)
 
-        # VLC Player
-        self.player = VideoPlayer(video_path)
-        win_id = int(self.video_frame.winId())
-        self.player.set_output(win_id)
-        self.player.play()
+        self.menu_bar = QMenuBar(self)
+        self.layout.setMenuBar(self.menu_bar)
+        self._create_menus()
 
-    def update_gesture(self, gesture):
-        self.gesture_label.setText(f"Geste détecté : {gesture}")
-        print(f"[GESTURE] → {gesture}")
-        print(f"[PLAYER STATUS] playing={self.player.is_playing()}")
+        self.layout.addWidget(self.video_frame)
+        self.layout.addWidget(self.gesture_label)
 
-        if gesture == "open":
-            self.player.toggle_play_pause()
-        elif gesture == "thumb_up":
-            print("→ VOLUME +")
-            self.player.volume_up()
-        elif gesture == "thumb_down":
-            print("→ VOLUME -")
-            self.player.volume_down()
-        elif gesture == "move_right":
-            print("→ AVANCE")
-            self.player.skip_forward()
-        elif gesture == "move_left":
-            print("→ RETOUR")
-            self.player.skip_backward()
-        elif gesture == "STOP":
-            print("→ STOP")
-            self.player.stop()
+        self.player = None
+        if video_path:
+            self.player = VideoPlayer(video_path)
+            self.player.set_output(int(self.video_frame.winId()))
+            self.player.play()
 
+        self.webcam_enabled = True
+        self.toggle_webcam_callback = None
 
+    def _create_menus(self):
+        media_menu = self.menu_bar.addMenu("Media")
+        open_action = QAction("Importer une vidéo", self)
+        open_action.triggered.connect(self.import_video)
+        media_menu.addAction(open_action)
+
+        webcam_menu = self.menu_bar.addMenu("Webcam")
+        toggle_webcam_action = QAction("Webcam on / off", self)
+        toggle_webcam_action.triggered.connect(self.toggle_webcam)
+        webcam_menu.addAction(toggle_webcam_action)
+
+        infos_menu = self.menu_bar.addMenu("Infos")
+        help_action = QAction("Afficher les instructions", self)
+        help_action.triggered.connect(self.show_help)
+        infos_menu.addAction(help_action)
+
+    def import_video(self):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Choisir une vidéo", "", "Videos (*.mp4 *.avi *.mov)"
+        )
+        if file_path:
+            if self.player:
+                self.player.stop()
+            self.player = VideoPlayer(file_path)
+            self.player.set_output(int(self.video_frame.winId()))
+            self.player.play()
+
+    def toggle_webcam(self):
+        self.webcam_enabled = not self.webcam_enabled
+        if self.toggle_webcam_callback:
+            self.toggle_webcam_callback(self.webcam_enabled)
+
+    def show_help(self):
+        msg = QMessageBox()
+        msg.setWindowTitle("Instructions de contrôle par gestes")
+        msg.setText(
+            "🖐️ Main ouverte : Play/Pause\n"
+            "👍 Pouce levé : Volume +\n"
+            "👎 Pouce baissé : Volume –\n"
+            "➡️ Main droite → gauche : Reculer\n"
+            "⬅️ Main gauche → droite : Avancer\n"
+            "🙌 Deux mains levées : Stop"
+        )
+        msg.exec_()
+
+    def update_gesture(self, gesture: str):
+        self.gesture_label.setText(f"Movements detected : {gesture}")
+        print(f"[GESTURE] {gesture}")
+        actions = {
+            "play": self.player.play,
+            "pause": self.player.pause,
+            "thumb_up": self.player.volume_up,
+            "thumb_down": self.player.volume_down,
+            "move_right": self.player.skip_forward,
+            "move_left": self.player.skip_backward,
+            "STOP": self.player.stop,
+        }
+        if self.player and gesture in actions:
+            actions[gesture]()
