@@ -86,3 +86,19 @@ class VideoPlayer:
         self.video_path = path
         self.media = self.instance.media_new(self.video_path)
         self.player.set_media(self.media)
+
+    def get_position(self):
+        """Renvoie la position actuelle de la vidéo (entre 0.0 et 1.0)"""
+        return self.player.get_position()
+
+    def get_time(self):
+        """Retourne la position actuelle de la lecture en ms"""
+        return self.player.get_time()
+
+    def get_length(self):
+        """Retourne la durée totale de la vidéo en ms"""
+        return self.player.get_length()
+
+    def get_volume(self):
+        """Retourne le volume actuel"""
+        return self.player.audio_get_volume()

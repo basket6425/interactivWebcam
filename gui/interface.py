@@ -1,9 +1,11 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QMenuBar, QAction, QFileDialog,
-    QMessageBox, QSizePolicy
+    QMessageBox, QSizePolicy, QSlider, QHBoxLayout
 )
 from PyQt5.QtCore import Qt
 from video.player import VideoPlayer
+
+LABEL_STYLE = "font-size: 40px; font-family: Arial; padding: 0px;"
 
 class VideoWindow(QWidget):
     def __init__(self, video_path=None):
@@ -17,7 +19,7 @@ class VideoWindow(QWidget):
 
         self.gesture_label = QLabel("Movements detected :", self)
         self.gesture_label.setAlignment(Qt.AlignCenter)
-        self.gesture_label.setStyleSheet("font-size: 16px; padding: 10px;")
+        self.gesture_label.setStyleSheet(LABEL_STYLE)
         self.gesture_label.setMaximumHeight(40)
 
         self.layout = QVBoxLayout()
@@ -38,6 +40,45 @@ class VideoWindow(QWidget):
 
         self.webcam_enabled = True
         self.toggle_webcam_callback = None
+
+        self.progress_layout = QHBoxLayout()
+
+        self.progress_bar = QSlider(Qt.Horizontal)
+        self.progress_bar.setRange(0, 1000)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setEnabled(False)
+
+        self.time_label = QLabel("00:00 / 00:00")
+        self.time_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.time_label.setStyleSheet(LABEL_STYLE + "padding-right: 10px;")
+
+        self.progress_layout.addWidget(self.progress_bar)
+        self.progress_layout.addWidget(self.time_label)
+
+        self.layout.addLayout(self.progress_layout)
+
+        # === Volume layout horizontal compact ===
+        self.volume_layout = QHBoxLayout()
+
+        self.volume_label = QLabel("Volume:")
+        self.volume_label.setStyleSheet(LABEL_STYLE)
+
+        self.volume_slider = QSlider(Qt.Horizontal)
+        self.volume_slider.setRange(0, 100)
+        self.volume_slider.setValue(50)
+        self.volume_slider.setEnabled(False)
+        self.volume_slider.setFixedWidth(150)
+
+        self.volume_percent = QLabel("50%")
+        self.volume_percent.setStyleSheet(LABEL_STYLE + "padding-left: 5px;")
+
+        self.volume_layout.addStretch()
+        self.volume_layout.addWidget(self.volume_label)
+        self.volume_layout.addWidget(self.volume_slider)
+        self.volume_layout.addWidget(self.volume_percent)
+        self.volume_layout.addStretch()
+
+        self.layout.addLayout(self.volume_layout)
 
     def _create_menus(self):
         media_menu = self.menu_bar.addMenu("Media")
@@ -87,6 +128,19 @@ class VideoWindow(QWidget):
     def update_gesture(self, gesture: str):
         self.gesture_label.setText(f"Movements detected : {gesture}")
         print(f"[GESTURE] {gesture}")
+
+        if gesture == "STOP":
+            if self.player:
+                self.player.stop()
+                self.player = None
+            self.video_frame.clear()
+            self.video_frame.setStyleSheet("background-color: black;")
+            return
+
+        if not self.player:
+            print("[INFO] Aucune vidéo active - ignore le geste.")
+            return
+
         actions = {
             "play": self.player.play,
             "pause": self.player.pause,
@@ -94,7 +148,8 @@ class VideoWindow(QWidget):
             "thumb_down": self.player.volume_down,
             "move_right": self.player.skip_forward,
             "move_left": self.player.skip_backward,
-            "STOP": self.player.stop,
         }
-        if self.player and gesture in actions:
+
+        if gesture in actions:
             actions[gesture]()
+
