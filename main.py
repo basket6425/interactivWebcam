@@ -26,10 +26,24 @@ def main():
 
     video_window.toggle_webcam_callback = toggle_webcam
 
-    cap = cv2.VideoCapture(CAMERA_INDEX)
-    if not cap.isOpened():
-        print("❌ Erreur : Impossible d'ouvrir la webcam.")
-        sys.exit(1)
+    cap = None  # Initialisé plus bas
+
+    def set_camera(index):
+        nonlocal cap
+        if cap is not None:
+            cap.release()
+        new_cap = cv2.VideoCapture(index)
+        if new_cap.isOpened():
+            print(f"[INFO] Webcam connectée sur l'index {index}")
+            cap = new_cap
+        else:
+            print(f"[ERREUR] Impossible d'ouvrir la webcam index {index}")
+            cap = None
+
+    # Initialisation caméra
+    set_camera(CAMERA_INDEX)
+
+    video_window.change_webcam_callback = set_camera
 
     detector = HandDetector()
 
@@ -43,78 +57,80 @@ def main():
     def update():
         nonlocal last_action, frames_with_two_hands
         nonlocal ready_to_gesture, gesture_start_time, current_candidate_gesture
+        nonlocal cap
 
-        ret, frame = cap.read()
-        if not ret:
-            print("❌ Frame non lue depuis la webcam.")
-            return
+        if cap is not None:
+            ret, frame = cap.read()
+            if not ret:
+                print("❌ Frame non lue depuis la webcam.")
+                return
 
-        frame, hands = detector.detect_hands(frame)
+            frame, hands = detector.detect_hands(frame)
 
-        gesture = ""
+            gesture = ""
 
-        if len(hands) >= 2:
-            frames_with_two_hands += 1
-            if frames_with_two_hands >= STOP_TRIGGER_FRAMES:
-                gesture = "STOP"
-                ready_to_gesture = False
-                current_candidate_gesture = ""
-                if gesture != last_action:
-                    video_window.update_gesture(gesture)
-                    last_action = gesture
-        else:
-            frames_with_two_hands = 0
+            if len(hands) >= 2:
+                frames_with_two_hands += 1
+                if frames_with_two_hands >= STOP_TRIGGER_FRAMES:
+                    gesture = "STOP"
+                    ready_to_gesture = False
+                    current_candidate_gesture = ""
+                    if gesture != last_action:
+                        video_window.update_gesture(gesture)
+                        last_action = gesture
+            else:
+                frames_with_two_hands = 0
 
-        if len(hands) == 1:
-            gesture_raw = detector.get_gesture(hands[0].landmark)
+            if len(hands) == 1:
+                gesture_raw = detector.get_gesture(hands[0].landmark)
 
-            if "closed" in gesture_raw:
-                ready_to_gesture = True
-                current_candidate_gesture = ""
-                gesture_start_time = 0
-                print("[INFO] Main fermée détectée : prêt à capter un geste")
+                if "closed" in gesture_raw:
+                    ready_to_gesture = True
+                    current_candidate_gesture = ""
+                    gesture_start_time = 0
+                    print("[INFO] Main fermée détectée : prêt à capter un geste")
 
-            elif ready_to_gesture:
-                if gesture_raw != "closed" and gesture_raw != "":
-                    if current_candidate_gesture != gesture_raw:
-                        current_candidate_gesture = gesture_raw
-                        gesture_start_time = time.time()
-                        print(f"[INFO] Nouveau geste candidat : {gesture_raw} - timer lancé")
-                    else:
-                        elapsed = time.time() - gesture_start_time
-                        if elapsed >= GESTURE_HOLD_TIME:
-                            print(f"[VALIDÉ] Geste {gesture_raw} confirmé après {elapsed:.2f} secondes")
-                            validated_gesture = current_candidate_gesture
+                elif ready_to_gesture:
+                    if gesture_raw != "closed" and gesture_raw != "":
+                        if current_candidate_gesture != gesture_raw:
+                            current_candidate_gesture = gesture_raw
+                            gesture_start_time = time.time()
+                            print(f"[INFO] Nouveau geste candidat : {gesture_raw} - timer lancé")
+                        else:
+                            elapsed = time.time() - gesture_start_time
+                            if elapsed >= GESTURE_HOLD_TIME:
+                                print(f"[VALIDÉ] Geste {gesture_raw} confirmé après {elapsed:.2f} secondes")
+                                validated_gesture = current_candidate_gesture
 
-                            if "," in validated_gesture:
-                                gestures = [g.strip() for g in validated_gesture.split(",")]
-                                if "open" in gestures:
-                                    validated_gesture = "open"
-                                elif "thumb_up" in gestures:
-                                    validated_gesture = "thumb_up"
-                                elif "thumb_down" in gestures:
-                                    validated_gesture = "thumb_down"
-                                elif "move_right" in gestures:
-                                    validated_gesture = "move_right"
-                                elif "move_left" in gestures:
-                                    validated_gesture = "move_left"
-                                else:
-                                    validated_gesture = gestures[0]
+                                if "," in validated_gesture:
+                                    gestures = [g.strip() for g in validated_gesture.split(",")]
+                                    if "open" in gestures:
+                                        validated_gesture = "open"
+                                    elif "thumb_up" in gestures:
+                                        validated_gesture = "thumb_up"
+                                    elif "thumb_down" in gestures:
+                                        validated_gesture = "thumb_down"
+                                    elif "move_right" in gestures:
+                                        validated_gesture = "move_right"
+                                    elif "move_left" in gestures:
+                                        validated_gesture = "move_left"
+                                    else:
+                                        validated_gesture = gestures[0]
 
-                            if validated_gesture == "open":
-                                if video_window.player and video_window.player.is_playing():
-                                    validated_gesture = "pause"
-                                else:
-                                    validated_gesture = "play"
+                                if validated_gesture == "open":
+                                    if video_window.player and video_window.player.is_playing():
+                                        validated_gesture = "pause"
+                                    else:
+                                        validated_gesture = "play"
 
-                            video_window.update_gesture(validated_gesture)
-                            last_action = validated_gesture
-                            ready_to_gesture = False
-                            current_candidate_gesture = ""
-                            gesture_start_time = 0
+                                video_window.update_gesture(validated_gesture)
+                                last_action = validated_gesture
+                                ready_to_gesture = False
+                                current_candidate_gesture = ""
+                                gesture_start_time = 0
 
-        if webcam_window.isVisible():
-            webcam_window.update_frame(frame)
+            if webcam_window.isVisible():
+                webcam_window.update_frame(frame)
 
         if video_window.player:
             try:

@@ -3,7 +3,10 @@ from PyQt5.QtWidgets import (
     QMessageBox, QSizePolicy, QSlider, QHBoxLayout
 )
 from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QInputDialog
+import cv2
 from video.player import VideoPlayer
+
 
 LABEL_STYLE = "font-size: 40px; font-family: Arial; padding: 0px;"
 
@@ -12,6 +15,7 @@ class VideoWindow(QWidget):
         super().__init__()
         self.setWindowTitle("Interactive Webcam")
 
+        self.change_webcam_callback = None
         self.video_frame = QLabel(self)
         self.video_frame.setStyleSheet("background-color: black;")
         self.video_frame.setMinimumSize(640, 360)
@@ -87,9 +91,14 @@ class VideoWindow(QWidget):
         media_menu.addAction(open_action)
 
         webcam_menu = self.menu_bar.addMenu("Webcam")
+
         toggle_webcam_action = QAction("Webcam on / off", self)
         toggle_webcam_action.triggered.connect(self.toggle_webcam)
         webcam_menu.addAction(toggle_webcam_action)
+
+        change_webcam_action = QAction("Choisir une webcam...", self)
+        change_webcam_action.triggered.connect(self.change_webcam)
+        webcam_menu.addAction(change_webcam_action)
 
         infos_menu = self.menu_bar.addMenu("Infos")
         help_action = QAction("Afficher les instructions", self)
@@ -106,6 +115,36 @@ class VideoWindow(QWidget):
             self.player = VideoPlayer(file_path)
             self.player.set_output(int(self.video_frame.winId()))
             self.player.play()
+            
+    def change_webcam(self):
+        if not self.change_webcam_callback:
+            return
+
+        available = []
+        for i in range(5):  # test jusqu'à 5 webcams
+            cap = cv2.VideoCapture(i)
+            if cap.isOpened():
+                available.append(str(i))
+                cap.release()
+
+        if not available:
+            QMessageBox.warning(self, "Webcam", "Aucune webcam détectée.")
+            return
+
+        index, ok = QInputDialog.getItem(
+            self,
+            "Sélectionner une webcam",
+            "Webcams disponibles :",
+            available,
+            0,
+            False
+        )
+        if ok:
+            self.change_webcam_callback(int(index))
+
+        index, ok = QInputDialog.getItem(self, "Sélectionner une webcam", "Webcams disponibles :", available, 0, False)
+        if ok:
+            self.change_webcam_callback(int(index))        
 
     def toggle_webcam(self):
         self.webcam_enabled = not self.webcam_enabled

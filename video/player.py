@@ -1,12 +1,53 @@
-import vlc
 import time
+import ctypes
 import os
+
+# === Charger libvlc.dll manuellement depuis le dossier du projet ===
+dll_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "libvlc.dll"))
+
+if os.path.exists(dll_path):
+    try:
+        ctypes.CDLL(dll_path)
+        print(f"[INIT] libvlc.dll chargé depuis : {dll_path}")
+    except Exception as e:
+        print(f"[ERREUR] Impossible de charger libvlc.dll : {e}")
+else:
+    print(f"[ERREUR] libvlc.dll introuvable à : {dll_path}")
+
+import vlc
 
 class VideoPlayer:
     def __init__(self, path: str):
         if not os.path.exists(path):
             raise FileNotFoundError(f"❌ Fichier vidéo introuvable : {path}")
 
+        dll_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "libvlc.dll"))
+        try:
+            ctypes.CDLL(dll_path)
+            print(f"[INIT] libvlc.dll chargé depuis : {dll_path}")
+        except Exception as e:
+            raise RuntimeError(f"[ERREUR] Impossible de charger libvlc.dll : {e}")
+
+        try:
+            self.instance = vlc.Instance()
+            print("[INIT] VLC Instance créée avec succès.")
+        except Exception as e:
+            raise RuntimeError(f"[CRITIQUE] Impossible d'initialiser VLC Instance : {e}")
+
+        if self.instance is None:
+            raise RuntimeError("[CRITIQUE] self.instance est None après vlc.Instance() — VLC est mal initialisé.")
+
+        self.player = self.instance.media_player_new()
+        if self.player is None:
+            raise RuntimeError("[CRITIQUE] Impossible de créer le lecteur VLC — vérifiez les DLL et leur architecture.")
+
+        self.video_path = path
+        self.media = self.instance.media_new(self.video_path)
+        self.player.set_media(self.media)
+
+        self.volume = 50
+        self.player.audio_set_volume(self.volume)
+        self.hwnd = None  # ID de la fenêtre de sortie (pour PyQt)
         self.video_path = path
         self.instance = vlc.Instance()
         self.player = self.instance.media_player_new()
