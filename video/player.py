@@ -1,62 +1,52 @@
+import os
+import sys
 import time
 import ctypes
-import os
 
-# === Charger libvlc.dll manuellement depuis le dossier du projet ===
-dll_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "libvlc.dll"))
+# === Configuration du dossier VLC portable ===
+vlc_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "vlc"))
+dll_path = os.path.join(vlc_dir, "libvlc.dll")
+plugin_path = os.path.join(vlc_dir, "plugins")
 
+# Ajouter vlc/ au PATH pour que python-vlc trouve les DLL
+os.environ["PATH"] = vlc_dir + os.pathsep + os.environ.get("PATH", "")
+
+# Spécifier à VLC où sont les plugins (sinon il plantera silencieusement)
+os.environ["VLC_PLUGIN_PATH"] = plugin_path
+
+# Charger la DLL
 if os.path.exists(dll_path):
     try:
         ctypes.CDLL(dll_path)
         print(f"[INIT] libvlc.dll chargé depuis : {dll_path}")
     except Exception as e:
-        print(f"[ERREUR] Impossible de charger libvlc.dll : {e}")
+        raise RuntimeError(f"[ERREUR] Impossible de charger libvlc.dll : {e}")
 else:
-    print(f"[ERREUR] libvlc.dll introuvable à : {dll_path}")
+    raise FileNotFoundError(f"[ERREUR] libvlc.dll introuvable à : {dll_path}")
 
+# Import après configuration de l'environnement
 import vlc
+
 
 class VideoPlayer:
     def __init__(self, path: str):
         if not os.path.exists(path):
             raise FileNotFoundError(f"❌ Fichier vidéo introuvable : {path}")
 
-        dll_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "libvlc.dll"))
-        try:
-            ctypes.CDLL(dll_path)
-            print(f"[INIT] libvlc.dll chargé depuis : {dll_path}")
-        except Exception as e:
-            raise RuntimeError(f"[ERREUR] Impossible de charger libvlc.dll : {e}")
-
         try:
             self.instance = vlc.Instance()
             print("[INIT] VLC Instance créée avec succès.")
         except Exception as e:
-            raise RuntimeError(f"[CRITIQUE] Impossible d'initialiser VLC Instance : {e}")
-
-        if self.instance is None:
-            raise RuntimeError("[CRITIQUE] self.instance est None après vlc.Instance() — VLC est mal initialisé.")
+            raise RuntimeError(f"[CRITIQUE] Impossible d'initialiser VLC : {e}")
 
         self.player = self.instance.media_player_new()
-        if self.player is None:
-            raise RuntimeError("[CRITIQUE] Impossible de créer le lecteur VLC — vérifiez les DLL et leur architecture.")
-
         self.video_path = path
         self.media = self.instance.media_new(self.video_path)
         self.player.set_media(self.media)
 
         self.volume = 50
         self.player.audio_set_volume(self.volume)
-        self.hwnd = None  # ID de la fenêtre de sortie (pour PyQt)
-        self.video_path = path
-        self.instance = vlc.Instance()
-        self.player = self.instance.media_player_new()
-        self.media = self.instance.media_new(self.video_path)
-        self.player.set_media(self.media)
-
-        self.volume = 50
-        self.player.audio_set_volume(self.volume)
-        self.hwnd = None  # ID de la fenêtre de sortie (pour PyQt)
+        self.hwnd = None
 
     def play(self):
         state = self.player.get_state()
@@ -123,23 +113,20 @@ class VideoPlayer:
         self.player.set_hwnd(win_id)
 
     def load(self, path: str):
-        """Recharge une nouvelle vidéo"""
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"❌ Fichier vidéo introuvable : {path}")
         self.video_path = path
         self.media = self.instance.media_new(self.video_path)
         self.player.set_media(self.media)
 
     def get_position(self):
-        """Renvoie la position actuelle de la vidéo (entre 0.0 et 1.0)"""
         return self.player.get_position()
 
     def get_time(self):
-        """Retourne la position actuelle de la lecture en ms"""
         return self.player.get_time()
 
     def get_length(self):
-        """Retourne la durée totale de la vidéo en ms"""
         return self.player.get_length()
 
     def get_volume(self):
-        """Retourne le volume actuel"""
         return self.player.audio_get_volume()
