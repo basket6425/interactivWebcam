@@ -158,8 +158,8 @@ class VideoWindow(QWidget):
             "🖐️ Main ouverte : Play/Pause\n"
             "👍 Pouce levé : Volume +\n"
             "👎 Pouce baissé : Volume –\n"
-            "➡️ Main droite → gauche : Reculer\n"
-            "⬅️ Main gauche → droite : Avancer\n"
+            "✌️ Index, Majeur : Avancer\n"
+            "🤟 Index, Auriculaire → Reculer\n"
             "🙌 Deux mains levées : Stop"
         )
         msg.exec_()
