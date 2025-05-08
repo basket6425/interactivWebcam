@@ -1,56 +1,95 @@
-// Fonction pour contrôler le volume via le vrai player YouTube
-function setYouTubeVolume(newVolume) {
-  const player = document.querySelector('#movie_player');
-  if (player && typeof player.setVolume === 'function') {
-    player.setVolume(newVolume);
-    window.lastVolume = newVolume; // mémorise localement
-  }
-}
+// Dernier geste détecté
+let lastGesture = "";
+// Compteur pour suivre les répétitions du même geste
+let repeatCounter = 0;
+// Intervalle de répétition pour les gestes répétables (toutes les 5 itérations, soit environ 1 seconde)
+let repeatInterval = 5;
 
-// Initialise le volume mémorisé une fois (si pas déjà fait)
-if (window.lastVolume === undefined) {
-  const player = document.querySelector('#movie_player');
-  if (player && typeof player.getVolume === 'function') {
-    window.lastVolume = player.getVolume();
-  } else {
-    window.lastVolume = 50; // valeur par défaut
-  }
-}
-
+// Exécuter une fonction toutes les 200ms (5 fois par seconde)
 setInterval(() => {
+  // Récupérer le geste depuis le serveur local
   fetch("http://localhost:5000/gesture")
-    .then(res => res.text())
-    .then(gesture => {
-      gesture = gesture.trim();
-      if (gesture === "idle") return;
-
-      console.log("[GESTURE] Reçu depuis Flask :", gesture);
-
+    .then((res) => res.text()) // Lire la réponse en tant que texte
+    .then((gesture) => {
+      // Sélectionner l'élément vidéo sur la page
       const video = document.querySelector("video");
-      if (!video) return;
+      // Si aucune vidéo, aucun geste ou geste "closed", ne rien faire
+      if (!video || !gesture || gesture === "closed") return;
 
-      switch (gesture) {
-        case "play":
-          video.play();
-          break;
-        case "pause":
-          video.pause();
-          break;
-        case "thumb_up":
-          const volUp = Math.min(100, (window.lastVolume || 50) + 50);
-          setYouTubeVolume(volUp);
-          break;
-        case "thumb_down":
-          const volDown = Math.max(0, (window.lastVolume || 50) - 50);
-          setYouTubeVolume(volDown);
-          break;
-        case "move_right":
-          video.currentTime += 5;
-          break;
-        case "move_left":
-          video.currentTime -= 5;
-          break;
+      // Si le geste est le même que le précédent, incrémenter le compteur
+      if (gesture === lastGesture) {
+        repeatCounter++;
+      } else {
+        // Sinon, réinitialiser le compteur
+        repeatCounter = 0;
       }
-    })
-    .catch(err => console.error("Erreur de fetch :", err));
-}, 1000);
+
+      // Liste des gestes à exécuter immédiatement
+      const immediate = ["play", "pause", "STOP", "thumb_up", "thumb_down"];
+      // Liste des gestes répétables
+      const repeatable = ["move_right", "move_left"];
+
+      // Si le geste est immédiat, l'exécuter directement
+      if (immediate.includes(gesture)) {
+        applyGesture(gesture, video);
+      } 
+      // Si le geste est répétable et que l'intervalle est atteint, l'exécuter
+      else if (repeatable.includes(gesture) && repeatCounter % repeatInterval === 0) {
+        applyGesture(gesture, video);
+      }
+
+      // Mettre à jour le dernier geste détecté
+      lastGesture = gesture;
+    });
+}, 200); // Intervalle de 200ms
+
+// Fonction pour appliquer un geste à la vidéo
+function applyGesture(gesture, video) {
+  switch (gesture) {
+    case "play":
+      // Lancer la lecture de la vidéo
+      video.play();
+      break;
+    case "pause":
+      // Mettre la vidéo en pause
+      video.pause();
+      break;
+    case "STOP":
+      // Arrêter la vidéo et revenir au début
+      video.pause();
+      video.currentTime = 0;
+      break;
+    case "move_right":
+      // Avancer de 5 secondes
+      video.currentTime += 5;
+      console.log("⏩ +5s");
+      break;
+    case "move_left":
+      // Reculer de 5 secondes
+      video.currentTime -= 5;
+      console.log("⏪ -5s");
+      break;
+    case "thumb_up":
+      // Augmenter le volume (désactiver le mute si nécessaire)
+      video.muted = false;
+      try {
+        const newVol = Math.min(1, video.volume + 0.1); // Limiter le volume à 100%
+        video.volume = newVol;
+        console.log("🔊 Volume:", Math.round(newVol * 100) + "%");
+      } catch (e) {
+        console.warn("⚠️ Impossible de modifier le volume", e);
+      }
+      break;
+    case "thumb_down":
+      // Diminuer le volume (désactiver le mute si nécessaire)
+      video.muted = false;
+      try {
+        const newVol = Math.max(0, video.volume - 0.1); // Limiter le volume à 0%
+        video.volume = newVol;
+        console.log("🔉 Volume:", Math.round(newVol * 100) + "%");
+      } catch (e) {
+        console.warn("⚠️ Impossible de modifier le volume", e);
+      }
+      break;
+  }
+}

@@ -1,31 +1,92 @@
+# Bibliothèque pour les abstractions Python
 absl-py==2.2.2
+
+# Gestion des attributs pour les classes Python
 attrs==25.3.0
+
+# Interface pour les appels de fonctions C
 cffi==1.17.1
+
+# Bibliothèque pour le traçage de contours
 contourpy==1.3.1
+
+# Utilitaire pour créer des cycles dans les graphiques
 cycler==0.12.1
+
+# Bibliothèque pour les buffers plats
 flatbuffers==25.2.10
+
+# Outils pour manipuler les polices
 fonttools==4.57.0
+
+# Bibliothèque pour le calcul différentiel automatique
 jax==0.5.3
+
+# Bibliothèque pour les opérations matricielles accélérées
 jaxlib==0.5.3
+
+# Résolution de contraintes pour les graphiques
 kiwisolver==1.4.8
+
+# Bibliothèque pour la création de graphiques
 matplotlib==3.10.1
+
+# Bibliothèque pour le traitement d'images et de vidéos
 mediapipe==0.10.13
+
+# Types de données pour le machine learning
 ml_dtypes==0.5.1
+
+# Bibliothèque pour les calculs numériques
 numpy==1.26.4
+
+# Version étendue d'OpenCV pour le traitement d'images
 opencv-contrib-python==4.11.0.86
+
+# Version standard d'OpenCV pour le traitement d'images
 opencv-python==4.11.0.86
+
+# Optimisation des calculs tensoriels
 opt_einsum==3.4.0
+
+# Gestion des versions et des dépendances
 packaging==24.2
+
+# Bibliothèque pour le traitement d'images
 pillow==11.1.0
+
+# Bibliothèque pour la sérialisation des données
 protobuf==4.25.3
+
+# Analyseur syntaxique pour le langage C
 pycparser==2.22
+
+# Analyse syntaxique pour Python
 pyparsing==3.2.3
+
+# Bibliothèque pour créer des interfaces graphiques avec Qt
 PyQt5==5.15.11
+
+# Composants Qt5 pour PyQt5
 PyQt5-Qt5==5.15.2
+
+# Module SIP pour PyQt5
 PyQt5_sip==12.17.0
+
+# Gestion des dates et heures en Python
 python-dateutil==2.9.0.post0
+
+# Interface Python pour VLC Media Player
 python-vlc==3.0.21203
+
+# Bibliothèque pour les calculs scientifiques
 scipy==1.15.2
+
+# Bibliothèque pour le traitement de texte
 sentencepiece==0.2.0
+
+# Bibliothèque pour la compatibilité entre versions Python
 six==1.17.0
+
+# Bibliothèque pour la gestion des périphériques audio
 sounddevice==0.5.1

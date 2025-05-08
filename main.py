@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import (
     QApplication, QMessageBox, QPushButton
 )
 from PyQt5.QtCore import QTimer
+from PyQt5.QtGui import QIcon
 
 from gui.interface import VideoWindow
 from gui.webcam_view import WebcamWindow
@@ -14,42 +15,72 @@ from gestures.detector import HandDetector
 from gesture_api import app as flask_app, set_gesture
 
 # === Constantes ===
-CAMERA_INDEX = 0
-STOP_TRIGGER_FRAMES = 5
-GESTURE_HOLD_TIME = 2.0
-
+CAMERA_INDEX = 0  # Index de la caméra utilisée
+GESTURE_HOLD_TIME = 1.2  # Temps nécessaire pour valider un geste (en secondes)
+REPEATABLE_GESTURES = ["move_right", "move_left", "thumb_up", "thumb_down"]  # Gestes répétables
+REPEAT_INTERVAL = 1.0  # Intervalle entre répétitions (en secondes)
+MAX_REPEAT_COUNT = 8  # Nombre maximum de répétitions (limité à 40 secondes)
+STOP_HOLD_TIME = 3.5  # Temps nécessaire pour valider le geste STOP (en secondes)
 
 def main():
+    # Initialisation de l'application PyQt
     app = QApplication(sys.argv)
 
-    # --- CHOIX DU MODE ---
+    # Création d'une boîte de dialogue pour choisir le mode d'utilisation
     msg = QMessageBox()
     msg.setWindowTitle("Choix du mode")
+    msg.setWindowIcon(QIcon("assets/icon.png"))
     msg.setText("Comment souhaitez-vous utiliser l'application ?")
     msg.setIcon(QMessageBox.Question)
 
+    # Boutons pour les différents modes
     vlc_button = QPushButton("🎞️ Interface VLC")
     ext_button = QPushButton("🌐 Extension YouTube")
 
     msg.addButton(vlc_button, QMessageBox.YesRole)
     msg.addButton(ext_button, QMessageBox.NoRole)
 
+    # Récupération du choix de l'utilisateur
+    msg.setStandardButtons(QMessageBox.Cancel)
     choice = msg.exec_()
+
+    if choice == QMessageBox.Cancel:
+        print("[INFO] L'utilisateur a annulé le lancement.")
+        sys.exit(0)
+
     use_interface = (choice == 0)
 
-    # === MODE INTERFACE VLC ===
+
     if use_interface:
+        # Mode interface VLC
         video_window = VideoWindow(video_path=None)
+        video_window.resize(1024, 900)
+        video_window.show()
+
         webcam_window = WebcamWindow()
-        video_window.showMaximized()
         webcam_window.show()
 
-        def toggle_webcam(active):
-            webcam_window.setVisible(active)
+        # Fonction pour afficher/masquer la fenêtre de la webcam
+        def toggle_webcam(value):
+            if value == "toggle":
+                if webcam_window.isVisible():
+                    webcam_window.hide()
+                    return False
+                else:
+                    webcam_window.show()
+                    return True
+            elif isinstance(value, bool):
+                if value:
+                    webcam_window.show()
+                else:
+                    webcam_window.close()
+                    app.quit()
+
         video_window.toggle_webcam_callback = toggle_webcam
 
         cap = None
 
+        # Fonction pour configurer la caméra
         def set_camera(index):
             nonlocal cap
             if cap is not None:
@@ -67,16 +98,19 @@ def main():
 
         detector = HandDetector()
 
-        # États internes
+        # Variables pour la gestion des gestes
         last_action = ""
-        frames_with_two_hands = 0
         ready_to_gesture = False
         gesture_start_time = 0
         current_candidate_gesture = ""
+        last_repeat_time = time.time()
+        repeat_count = 0
+        stop_timer = 0
 
+        # Fonction de mise à jour appelée périodiquement
         def update():
-            nonlocal last_action, frames_with_two_hands
-            nonlocal ready_to_gesture, gesture_start_time, current_candidate_gesture, cap
+            nonlocal last_action, ready_to_gesture, gesture_start_time
+            nonlocal current_candidate_gesture, cap, last_repeat_time, repeat_count, stop_timer
 
             if cap is not None:
                 ret, frame = cap.read()
@@ -86,26 +120,39 @@ def main():
 
                 frame, hands = detector.detect_hands(frame)
 
-                if len(hands) >= 2:
-                    frames_with_two_hands += 1
-                    if frames_with_two_hands >= STOP_TRIGGER_FRAMES:
-                        gesture = "STOP"
-                        ready_to_gesture = False
-                        current_candidate_gesture = ""
-                        if gesture != last_action:
-                            video_window.update_gesture(gesture)
-                            last_action = gesture
-                else:
-                    frames_with_two_hands = 0
+                current_gesture_raw = ""
 
+                # Gestion du geste STOP (deux mains ouvertes)
+                if len(hands) == 2:
+                    gestures = []
+                    for h in hands:
+                        gestures.append(detector.get_gesture(h.landmark))
+                    if gestures.count("open") == 2:
+                        if stop_timer == 0:
+                            stop_timer = time.time()
+                        elif time.time() - stop_timer >= STOP_HOLD_TIME:
+                            print("[GESTURE] STOP confirmé avec deux mains ouvertes")
+                            video_window.update_gesture("STOP")
+                            set_gesture("STOP")
+                            last_action = "STOP"
+                            stop_timer = 0
+                            return
+                    else:
+                        stop_timer = 0
+                else:
+                    stop_timer = 0
+
+                # Gestion des gestes avec une seule main
                 if len(hands) == 1:
                     gesture_raw = detector.get_gesture(hands[0].landmark)
+                    current_gesture_raw = gesture_raw
 
                     if "closed" in gesture_raw:
                         ready_to_gesture = True
                         current_candidate_gesture = ""
                         gesture_start_time = 0
                         print("[INFO] Main fermée détectée : prêt à capter un geste")
+                        video_window.update_gesture("closed")
 
                     elif ready_to_gesture:
                         if gesture_raw != "closed" and gesture_raw != "":
@@ -119,6 +166,7 @@ def main():
                                     print(f"[VALIDÉ] Geste {gesture_raw} confirmé après {elapsed:.2f} secondes")
                                     validated_gesture = current_candidate_gesture
 
+                                    # Validation du geste
                                     if "," in validated_gesture:
                                         gestures = [g.strip() for g in validated_gesture.split(",")]
                                         if "open" in gestures:
@@ -146,10 +194,42 @@ def main():
                                     ready_to_gesture = False
                                     current_candidate_gesture = ""
                                     gesture_start_time = 0
+                                    repeat_count = 0
+
+                # Répétition des gestes maintenus
+                if last_action in REPEATABLE_GESTURES and current_gesture_raw == last_action:
+                    now = time.time()
+                    if now - last_repeat_time >= REPEAT_INTERVAL:
+                        if last_action in ["move_right", "move_left"]:
+                            repeat_count = min(repeat_count + 1, MAX_REPEAT_COUNT)
+                            step = 5000 * repeat_count
+                            print(f"[RÉPÉTITION] {last_action} x{repeat_count} → {step // 1000} sec")
+                            if last_action == "move_right":
+                                if video_window.player: video_window.player.skip_forward(step)
+                            elif last_action == "move_left":
+                                if video_window.player: video_window.player.skip_backward(step)
+                        elif last_action == "thumb_up":
+                            if video_window.player: video_window.player.volume_up()
+                        elif last_action == "thumb_down":
+                            if video_window.player: video_window.player.volume_down()
+                        last_repeat_time = now
+                else:
+                    repeat_count = 0
 
                 if webcam_window.isVisible():
                     webcam_window.update_frame(frame)
 
+            # Gestion de la lecture automatique des vidéos
+            if video_window.player and not video_window.player.is_playing():
+                pos = video_window.player.get_position()
+                if pos > 0.98:
+                    if (video_window.current_video_index + 1) < len(video_window.video_playlist):
+                        video_window.current_video_index += 1
+                        next_video = video_window.video_playlist[video_window.current_video_index]
+                        print(f"[INFO] Lecture suivante : {next_video}")
+                        video_window.play_video(next_video)
+
+            # Mise à jour de l'interface utilisateur
             if video_window.player:
                 try:
                     pos = video_window.player.get_position()
@@ -175,16 +255,17 @@ def main():
                 except Exception as e:
                     print(f"[ERROR] Impossible de mettre à jour : {e}")
 
+        # Configuration du timer pour appeler la fonction de mise à jour
         timer = QTimer()
         timer.timeout.connect(update)
         timer.start(30)
 
         sys.exit(app.exec_())
+
     else:
-        # === MODE EXTENSION CHROME ===
+        # Mode extension YouTube
         print("[MODE] Extension YouTube sélectionnée.")
 
-        # Lancer le serveur Flask dans un thread
         flask_thread = threading.Thread(target=flask_app.run, kwargs={"port": 5000})
         flask_thread.daemon = True
         flask_thread.start()
@@ -201,12 +282,12 @@ def main():
 
         print("[INFO] Détection de gestes active. Utilisez votre main devant la webcam.")
 
-        # États internes (extension)
         ready_to_gesture = False
         gesture_start_time = 0
         current_candidate_gesture = HandDetector()
-        is_playing = True 
+        is_playing = True
 
+        # Fonction de mise à jour pour le mode extension
         def update_extension():
             nonlocal ready_to_gesture, gesture_start_time, current_candidate_gesture, is_playing
 
@@ -238,7 +319,6 @@ def main():
                             if elapsed >= GESTURE_HOLD_TIME:
                                 print(f"[VALIDÉ] Geste {gesture_raw} confirmé après {elapsed:.2f} secondes")
                                 validated_gesture = current_candidate_gesture
-                                # Si geste validé est "open", alterner entre play/pause
                                 if validated_gesture == "open":
                                     if is_playing:
                                         validated_gesture = "pause"
@@ -252,7 +332,7 @@ def main():
                                 current_candidate_gesture = ""
                                 gesture_start_time = 0
 
-        # Démarrer la boucle Qt pour afficher la webcam
+        # Configuration du timer pour appeler la fonction de mise à jour
         timer = QTimer()
         timer.timeout.connect(update_extension)
         timer.start(30)

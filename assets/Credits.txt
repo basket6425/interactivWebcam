@@ -1,0 +1,4 @@
+Site de téléchargement : https://www.flaticon.com/free-icons/media-player
+
+Auteur : nawicon -> { back.png ; next.png ; pause.png ; play.png ; stop.png }
+Auteur : KP Arts -> { full-screen.png }
