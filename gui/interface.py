@@ -240,17 +240,27 @@ class VideoWindow(QWidget):
     def show_help(self):
         # Afficher les instructions pour les gestes
         msg = QMessageBox()
-        msg.setWindowIcon(QIcon("assets/icon.png"))
         msg.setWindowTitle("Instructions de contrôle par gestes")
+        msg.setWindowIcon(QIcon("assets/icon.png"))
+
+        # Texte bien formaté avec retours à la ligne
         msg.setText(
-            "🖐️ Main ouverte : Play/Pause\n"
+            "Contrôlez la vidéo avec des gestes de la main :\n\n"
+            "🤛 / 👊 Poing fermé : Geste neutre (prêt à détecter)\n"
+            "🖐️ Main ouverte : Play / Pause\n"
             "👍 Pouce levé : Volume +\n"
             "👎 Pouce baissé : Volume –\n"
-            "✌️ Index et Majeur levés : Avancer\n"
-            "🤟 Index et Auriculaire levés : Reculer\n"
-            "🙌 Deux mains levées : Stop"
+            "✌️ Index + Majeur : Avancer\n"
+            "🤟 Index + Auriculaire : Reculer\n"
+            "🙌 Deux mains ouvertes : Stop\n"
+            "🔁 Certains gestes peuvent être maintenus pour répéter l'action."
         )
+
+        # Astuce : élargir avec un stylesheet (visuellement propre)
+        msg.setStyleSheet("QLabel{min-width: 500px; font-size: 12pt;}")
+
         msg.exec_()
+
 
     def update_gesture(self, gesture: str):
         # Mettre à jour l'affichage en fonction du geste détecté

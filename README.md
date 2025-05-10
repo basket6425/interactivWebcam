@@ -31,6 +31,7 @@ Ce projet a pour but de permettre le contrôle de base d’un lecteur vidéo en 
 
   * Lire / mettre en pause
   * Avancer / reculer
+  * Augmenter / descendre le volume
 * Communication avec l’application Python pour obtenir le geste en temps réel
 
 ---
@@ -88,7 +89,7 @@ python main.py
 
 1. Ouvrir Chrome → `chrome://extensions/`
 2. Activer le **mode développeur**
-3. **Charger le dossier** contenant `manifest.json`
+3. Charger le dossier `youtube-gesture-extension/` dans l'option -> **charger l'extension non empaquetée**
 4. Lancer l'application (`main.py`) et sélectionner le **mode Extension YouTube**
 5. Naviguer sur une page YouTube et faire les gestes devant la webcam
 
